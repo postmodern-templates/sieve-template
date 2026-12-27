@@ -65,6 +65,20 @@ run = "python scripts/start_release_line.py"
 run = "zensical serve"
 {%- endif %}
 
+{%- if is_standard %}
+
+[tasks.sieve-check]
+# Asks the mail server to check every script in .config/sieve.toml's directory, and
+# stores nothing. Signs in as SIEVE_USERNAME with SIEVE_PASSWORD. uv installs the
+# script's dependency, sievelib, from the metadata at its top.
+run = "uv run scripts/sieve.py check"
+
+[tasks.sieve-deploy]
+# Checks every script, uploads each one, then activates the one .config/sieve.toml
+# names. Signs in as SIEVE_USERNAME with SIEVE_PASSWORD.
+run = "uv run scripts/sieve.py deploy"
+{%- endif %}
+
 {%- if not using_key_vault and key_vault_secrets %}
 
 [tasks.provision-secrets]

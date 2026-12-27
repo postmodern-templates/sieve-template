@@ -72,4 +72,10 @@ Checks the rendered content and config agree with each other, per `ANSWER_MATRIX
 | Test | Checks |
 | --- | --- |
 | `test_sieve_settings_match_answers` | A Standard project's `.config/sieve.toml` names the server its answers chose, and an active script that exists |
-| `test_template_projects_get_no_sieve_files` | A Template project gets no `.config/sieve.toml` and no `.sieve` scripts |
+| `test_template_projects_get_no_sieve_files` | A Template project gets no `.config/sieve.toml`, `.sieve` scripts, or `scripts/sieve.py` |
+| `test_deploy_checks_uploads_then_activates` | With a stand-in for sievelib's client, a deploy checks every script before uploading any, uploads the active one last, and activates it |
+| `test_check_stores_nothing` | A check sends only CHECKSCRIPT |
+| `test_failed_check_uploads_nothing` | A script the server rejects stops a deploy before any upload, with an error naming the script and carrying the server's message |
+| `test_settings_and_starter_script_load` | The client loads the rendered `.config/sieve.toml` and starter script, with the active script last |
+| `test_missing_credentials_are_named` | The client names each unset credential variable |
+| `test_tasks_run_the_client` | `mise run sieve-check` and `sieve-deploy` run the client with `uv run`, and it stops with a clear error without credentials |

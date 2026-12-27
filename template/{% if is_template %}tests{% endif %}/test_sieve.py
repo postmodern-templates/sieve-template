@@ -1,5 +1,14 @@
-"""Checks the Sieve settings and starter script that Standard projects get."""
+"""Checks the Sieve settings, starter script, and client that Standard projects get.
 
+The client tests import a Standard project's scripts/sieve.py and run it with a
+stand-in for sievelib's client, so they need neither the package nor a network.
+"""
+
+import importlib.util
+import os
+import shlex
+import subprocess  # noqa: S404 - runs the rendered client, no shell
+import sys
 import tomllib
 from pathlib import Path
 
@@ -46,3 +55,143 @@ def test_template_projects_get_no_sieve_files(template_source, tmp_path: Path, a
     _render(template_source, dest, answers)
     assert not (dest / ".config" / "sieve.toml").exists()  # noqa: S101
     assert not list(dest.glob("**/*.sieve"))  # noqa: S101
+    assert not (dest / "scripts" / "sieve.py").exists()  # noqa: S101
+
+
+@pytest.fixture(scope="module")
+def sieve(template_source, tmp_path_factory):
+    """Import scripts/sieve.py from a rendered Standard project.
+
+    Returns:
+        The module, and the project's root.
+
+    """
+    dest = tmp_path_factory.mktemp("sieve") / "out"
+    _render(template_source, dest, STANDARD_ANSWERS[0])
+    spec = importlib.util.spec_from_file_location(
+        "sieve_under_test", dest / "scripts" / "sieve.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module, dest
+
+
+class FakeClient:
+    """Stands in for sievelib's client: records each call, and refuses `refuse`."""
+
+    def __init__(self, refuse: str = "", errmsg: bytes = b"") -> None:
+        """Refuse calls to the method named `refuse`, with `errmsg`."""
+        self.calls: list[tuple] = []
+        self.refuse = refuse
+        self.errmsg = errmsg
+
+    def _call(self, method: str, *args: str) -> bool:
+        self.calls.append((method, *args))
+        return method != self.refuse
+
+    def checkscript(self, content: str) -> bool:
+        """Record a CHECKSCRIPT.
+
+        Returns:
+            Whether the server accepts it.
+
+        """
+        return self._call("checkscript", content)
+
+    def putscript(self, name: str, content: str) -> bool:
+        """Record a PUTSCRIPT.
+
+        Returns:
+            Whether the server accepts it.
+
+        """
+        return self._call("putscript", name, content)
+
+    def setactive(self, scriptname: str) -> bool:
+        """Record a SETACTIVE.
+
+        Returns:
+            Whether the server accepts it.
+
+        """
+        return self._call("setactive", scriptname)
+
+
+SCRIPTS = {"helpers": "keep;", "main": 'require "include";\ninclude "helpers";'}
+
+
+def test_deploy_checks_uploads_then_activates(sieve):
+    """A deploy checks every script before it uploads and activates any.
+
+    It uploads the active script last, then activates it.
+    """
+    module, _ = sieve
+    client = FakeClient()
+    module.run("deploy", client, SCRIPTS, "main")
+    assert client.calls == [  # noqa: S101
+        ("checkscript", "keep;"),
+        ("checkscript", SCRIPTS["main"]),
+        ("putscript", "helpers", "keep;"),
+        ("putscript", "main", SCRIPTS["main"]),
+        ("setactive", "main"),
+    ]
+
+
+def test_check_stores_nothing(sieve):
+    """A check sends only CHECKSCRIPT."""
+    module, _ = sieve
+    client = FakeClient()
+    module.run("check", client, SCRIPTS, "main")
+    assert {call[0] for call in client.calls} == {"checkscript"}  # noqa: S101
+
+
+def test_failed_check_uploads_nothing(sieve):
+    """A script the server rejects stops a deploy before any upload.
+
+    The error names the script and carries the server's message.
+    """
+    module, _ = sieve
+    message = 'line 2: unknown command "fileintoo"'
+    client = FakeClient(refuse="checkscript", errmsg=message.encode())
+    with pytest.raises(module.SieveError, match="Checking helpers failed") as error:
+        module.run("deploy", client, SCRIPTS, "main")
+    assert message in str(error.value)  # noqa: S101
+    assert client.calls == [("checkscript", "keep;")]  # noqa: S101
+
+
+def test_settings_and_starter_script_load(sieve):
+    """The rendered settings and starter script load, with the active script last."""
+    module, dest = sieve
+    settings = module.load_settings(dest / ".config" / "sieve.toml")
+    scripts = module.load_scripts(settings)
+    assert list(scripts)[-1] == settings.active == "main"  # noqa: S101
+
+
+def test_missing_credentials_are_named(sieve, monkeypatch):
+    """Each unset credential is named in the error."""
+    module, _ = sieve
+    monkeypatch.delenv("SIEVE_USERNAME", raising=False)
+    monkeypatch.setenv("SIEVE_PASSWORD", "secret")
+    with pytest.raises(module.SieveError, match="Set SIEVE_USERNAME to"):
+        module.credentials()
+
+
+def test_tasks_run_the_client(sieve):
+    """Each Sieve task runs the client, which stops without an account.
+
+    It loads the settings and scripts first, then names both missing variables. The
+    test runs the script on this Python, not uv, since it stops before it imports
+    sievelib.
+    """
+    _, dest = sieve
+    tasks = tomllib.loads((dest / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SIEVE_")}
+    for name in ("sieve-check", "sieve-deploy"):
+        args = shlex.split(tasks[name]["run"])
+        assert args[:2] == ["uv", "run"]  # noqa: S101
+        result = subprocess.run(  # noqa: S603
+            [sys.executable, *args[2:]],
+            cwd=dest, env=env, capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        assert result.returncode == 1, result.stderr  # noqa: S101
+        assert "Set SIEVE_USERNAME and SIEVE_PASSWORD" in result.stderr  # noqa: S101

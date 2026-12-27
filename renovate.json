@@ -27,6 +27,12 @@
     "description": "Copier template updates come through `mise run copier-update`, prompted by the Monthly Maintenance workflow or pipeline's Copier Update Check job",
     "enabled": false
   },
+  "pep723": {
+    "description": "The Sieve client in template/ declares sievelib in its inline script metadata",
+    "managerFilePatterns": [
+      "/^template/scripts/(?:{%.*%})?sieve\\.py(?:{%.*%})?$/"
+    ]
+  },
   "github-actions": {
     "managerFilePatterns": [
       "/(^|/)(?:{%.*%})?\\.github(?:{%.*%})?/workflows/.+\\.ya?ml(?:{%.*%})?(?:\\.jinja)?$/"

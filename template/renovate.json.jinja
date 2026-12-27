@@ -54,6 +54,15 @@
     "description": "Copier template updates come through `mise run copier-update`{% if is_template or template_update_alerts %}, prompted by the Monthly Maintenance workflow or pipeline's Copier Update Check job{% endif %}",
     "enabled": false
   },
+  {%- if is_standard %}
+  {#- The Sieve client declares sievelib in its inline script metadata (PEP 723), which
+      Renovate reads only in the files listed here. #}
+  "pep723": {
+    "managerFilePatterns": [
+      "/^scripts/sieve\\.py$/"
+    ]
+  },
+  {%- endif %}
   {%- if is_template %}
   "github-actions": {
     "managerFilePatterns": [
@@ -80,6 +89,7 @@
         ".github/actions/**",
         ".azurepipelines/**",
         "copier.yml",
+        "scripts/sieve.py",
         "template/**"
       ],
       "matchPackageNames": [
@@ -147,6 +157,7 @@
         "rumdl",
         "rvben/rumdl",
         "shellcheck",
+        "sievelib",
         "squidfunk/mike",
         "tombi-toml/tombi",
         "uv",

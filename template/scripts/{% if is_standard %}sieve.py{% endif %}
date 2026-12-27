@@ -1,0 +1,236 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["sievelib==1.7.0"]
+# ///
+"""Check and deploy this project's Sieve scripts over ManageSieve (RFC 5804).
+
+Run it with `mise run sieve-check` or `mise run sieve-deploy`, which run it with
+`uv run`, so uv installs sievelib from the metadata above. It reads the server and the
+scripts from .config/sieve.toml, and the account from the SIEVE_USERNAME and
+SIEVE_PASSWORD environment variables.
+
+- `check` asks the server to check every script with CHECKSCRIPT, and stores nothing.
+- `deploy` checks every script, uploads each one with PUTSCRIPT under its file name
+  without the extension, then makes the `active` script the one the server runs.
+  Scripts on the server that this project doesn't have are left alone.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+TIMEOUT = 30
+
+
+class SieveError(Exception):
+    """A failure to report to the user: a server refusal, or a bad setting."""
+
+
+class Client(Protocol):
+    """The part of sievelib's ManageSieve client this script uses."""
+
+    errmsg: bytes
+
+    def checkscript(self, content: str) -> bool: ...  # noqa: D102
+    def putscript(self, name: str, content: str) -> bool: ...  # noqa: D102
+    def setactive(self, scriptname: str) -> bool: ...  # noqa: D102
+    def logout(self) -> None: ...  # noqa: D102
+
+
+@dataclass
+class Settings:
+    """What .config/sieve.toml says."""
+
+    host: str
+    port: int
+    tls: str
+    directory: Path
+    active: str
+
+
+def load_settings(path: Path) -> Settings:
+    """Read the server and the scripts from .config/sieve.toml.
+
+    Returns:
+        The settings, with the scripts' directory resolved against the project root.
+
+    Raises:
+        SieveError: if the file is missing or a setting is invalid.
+
+    """
+    try:
+        config = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise SieveError(f"{path} doesn't exist.") from error
+    except tomllib.TOMLDecodeError as error:
+        raise SieveError(f"{path} isn't valid TOML: {error}") from error
+    try:
+        server, scripts = config["server"], config["scripts"]
+        settings = Settings(
+            host=str(server["host"]),
+            port=int(server["port"]),
+            tls=str(server["tls"]),
+            directory=path.parent.parent / str(scripts["directory"]),
+            active=str(scripts["active"]),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise SieveError(f"{path} is missing or has an invalid {error}.") from error
+    if settings.tls not in {"implicit", "starttls"}:
+        raise SieveError(
+            f'{path} sets tls to "{settings.tls}"; use "implicit" or "starttls".'
+        )
+    return settings
+
+
+def load_scripts(settings: Settings) -> dict[str, str]:
+    """Read every .sieve file in the scripts' directory, keyed by its name.
+
+    Returns:
+        Each script's text, keyed by its file name without the extension, with the
+        active script last, so the scripts it includes are uploaded before it.
+
+    Raises:
+        SieveError: if there are no scripts, or none is the active one.
+
+    """
+    files = sorted(settings.directory.glob("*.sieve"))
+    if not files:
+        raise SieveError(f"{settings.directory} has no .sieve files.")
+    scripts = {f.stem: f.read_text(encoding="utf-8") for f in files}
+    if settings.active not in scripts:
+        raise SieveError(
+            f"The active script, {settings.active}, has no "
+            f"{settings.active}.sieve in {settings.directory}."
+        )
+    scripts[settings.active] = scripts.pop(settings.active)
+    return scripts
+
+
+def credentials() -> tuple[str, str]:
+    """Read the account from SIEVE_USERNAME and SIEVE_PASSWORD.
+
+    Returns:
+        The user name and password.
+
+    Raises:
+        SieveError: if either is unset or empty.
+
+    """
+    username = os.environ.get("SIEVE_USERNAME", "")
+    password = os.environ.get("SIEVE_PASSWORD", "")
+    missing = [
+        name
+        for name, value in (("SIEVE_USERNAME", username), ("SIEVE_PASSWORD", password))
+        if not value
+    ]
+    if missing:
+        raise SieveError(f"Set {' and '.join(missing)} to the mail account's sign-in.")
+    return username, password
+
+
+def _failed(what: str, client: Client) -> str:
+    """Describe a refused command, with the server's message.
+
+    Returns:
+        The description, naming what failed.
+
+    """
+    message = client.errmsg.decode("utf-8", "replace") if client.errmsg else ""
+    return f"{what} failed" + (f": {message}" if message else ".")
+
+
+def connect(settings: Settings, username: str, password: str) -> Client:
+    """Open a TLS session with the server, as `tls` says, and sign in.
+
+    sievelib is imported here, not at the top, so this script's tests can import it
+    without the package installed.
+
+    Returns:
+        The signed-in client.
+
+    Raises:
+        SieveError: if the connection, TLS, or sign-in fails.
+
+    """
+    from sievelib.managesieve import Client as ManageSieve  # noqa: PLC0415
+    from sievelib.managesieve import Error  # noqa: PLC0415
+
+    client = ManageSieve(settings.host, settings.port, timeout=TIMEOUT)
+    try:
+        signed_in = client.connect(
+            username,
+            password,
+            starttls=settings.tls == "starttls",
+            ssl=settings.tls == "implicit",
+            authmech="PLAIN",
+        )
+    except Error as error:
+        raise SieveError(f"Connecting to {settings.host} failed: {error}") from error
+    if not signed_in:
+        raise SieveError(
+            _failed(f"Signing in to {settings.host} as {username}", client)
+        )
+    return client
+
+
+def run(action: str, client: Client, scripts: dict[str, str], active: str) -> None:
+    """Check every script, then, for `deploy`, upload them and activate one.
+
+    Raises:
+        SieveError: when the server refuses a command; nothing after it runs.
+
+    """
+    for name, script in scripts.items():
+        if not client.checkscript(script):
+            raise SieveError(_failed(f"Checking {name}", client))
+        print(f"Checked {name}.")
+    if action == "deploy":
+        for name, script in scripts.items():
+            if not client.putscript(name, script):
+                raise SieveError(_failed(f"Uploading {name}", client))
+            print(f"Uploaded {name}.")
+        if not client.setactive(active):
+            raise SieveError(_failed(f"Activating {active}", client))
+        print(f"Activated {active}.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run `check` or `deploy`.
+
+    Returns:
+        The exit code: 0 on success, 1 on a failure it reported.
+
+    """
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("action", choices=["check", "deploy"])
+    parser.add_argument(
+        "--config", type=Path, default=Path(".config") / "sieve.toml",
+        help="The settings file (default: .config/sieve.toml)",
+    )  # fmt: skip
+    args = parser.parse_args(argv)
+    try:
+        settings = load_settings(args.config.resolve())
+        scripts = load_scripts(settings)
+        client = connect(settings, *credentials())
+        try:
+            run(args.action, client, scripts, settings.active)
+        finally:
+            client.logout()
+    except SieveError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        # A timeout or dropped connection after sign-in.
+        print(f"Error: talking to the server failed: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
