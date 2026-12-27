@@ -1309,6 +1309,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#sieve_username-and-sieve_password" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        SIEVE_USERNAME and SIEVE_PASSWORD
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1425,6 +1436,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         CODECOV_TOKEN
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sieve_username-and-sieve_password" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        SIEVE_USERNAME and SIEVE_PASSWORD
       </span>
     </span>
   </a>
@@ -1549,6 +1571,15 @@ service's URL format.</p>
 <p>(GitHub with <code>code_coverage</code> only.) The PR validation workflow uploads <code>coverage.xml</code> to
 <a href="https://codecov.io/">Codecov</a> with this token. Copy it from the repo's settings page on
 codecov.io after installing the Codecov GitHub App (see <a href="../../getting-started/prerequisites/">Prerequisites</a>).</p>
+<h3 id="sieve_username-and-sieve_password">SIEVE_USERNAME and SIEVE_PASSWORD<a class="headerlink" href="#sieve_username-and-sieve_password" title="Permanent link">&para;</a></h3>
+<p>(Standard projects only.) PR Validation and Sieve (Auto): Deploy sign in to the
+mail account's ManageSieve server with these, as <code>mise run sieve-check</code> and
+<code>mise run sieve-deploy</code> do locally.</p>
+<p>With Thundermail, <strong>SIEVE_USERNAME</strong> is the account's email address, and <strong>SIEVE_PASSWORD</strong> is
+an app password: create one in the Thundermail dashboard, so CI never holds the account's own
+password, and you can revoke it alone. With a manual server, use the sign-in your provider
+gives for ManageSieve, preferring an app-specific password where it offers one. CI signs in
+with SASL PLAIN, over TLS.</p>
 
 
 

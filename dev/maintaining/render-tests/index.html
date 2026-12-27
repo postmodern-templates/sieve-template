@@ -1741,6 +1741,10 @@ lists combinations the questions' validators must reject.</p>
 <td>A Standard project's <code>.config/sieve.toml</code> names the server its answers chose, and an active script that exists</td>
 </tr>
 <tr>
+<td><code>test_sieve_workflows_wired</code></td>
+<td>In a Standard project, PR Validation runs check-sieve and <code>mise run sieve-check</code>, Sieve (Auto): Deploy runs on pushes to <code>main</code> and by hand, and the Sieve secrets reach <code>provision-secrets</code> or the Key Vault step</td>
+</tr>
+<tr>
 <td><code>test_template_projects_get_no_sieve_files</code></td>
 <td>A Template project gets no <code>.config/sieve.toml</code>, <code>.sieve</code> scripts, or <code>scripts/sieve.py</code></td>
 </tr>

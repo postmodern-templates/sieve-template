@@ -1289,6 +1289,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sieve" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sieve
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#repository-management" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1624,6 +1635,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#sieve" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sieve
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#repository-management" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1805,6 +1827,15 @@
 <p>Optionally (via <a href="../template-questions/#code_coverage-yes-no"><code>code_coverage</code></a>), PR validation publishes a Cobertura <code>coverage.xml</code> from the repo root to <a href="https://about.codecov.io/">Codecov</a>. Your own test command produces the file.</p>
 <h3 id="azure-key-vault-secrets">Azure Key Vault Secrets<a class="headerlink" href="#azure-key-vault-secrets" title="Permanent link">&para;</a></h3>
 <p>Optionally (via <a href="../template-questions/#secrets_store-platform-secrets-azure-key-vault"><code>secrets_store</code></a>), CI reads its secrets from an Azure Key Vault at run time instead of from platform secrets, signing in through a federated identity, so no Azure credential is stored in GitHub. See <a href="../../secret-management/azure-key-vault/">Azure Key Vault</a>.</p>
+<h2 id="sieve">Sieve<a class="headerlink" href="#sieve" title="Permanent link">&para;</a></h2>
+<p>A Standard project made from this template manages a mail account's Sieve filters:</p>
+<ul>
+<li>Thundermail, or any ManageSieve server, chosen by the
+  <a href="../template-questions/#email_provider-thundermail-manual"><code>email_provider</code></a> answer</li>
+<li><code>mise run sieve-check</code> checks the scripts against the server; <code>mise run sieve-deploy</code> deploys them</li>
+<li>Every PR lints the scripts with <a href="https://github.com/dburkart/check-sieve">check-sieve</a> and checks them against the server</li>
+<li>Each push to <code>main</code> that changes them deploys them</li>
+</ul>
 <h2 id="repository-management">Repository Management<a class="headerlink" href="#repository-management" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Creation of new repos and branches</li>
