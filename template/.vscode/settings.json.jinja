@@ -12,26 +12,7 @@
 {%- endif %}
   "[markdown]": {
     "editor.tabSize": 2
-  },
-{%- if is_template or using_azdo %}
-  "files.associations": {
-    "**/.azurepipelines/*.yml": "azure-pipelines"{% if is_template %},
-    "**LICENSE*.jinja": "jinja",
-    "**.gitignore*.jinja": "jinja-properties",
-    "**.all-contributorsrc*.jinja": "jinja-json",
-    "**.json*.jinja": "jinja-json",
-    "**.md*.jinja*": "jinja-md",
-    "copier.yml": "jinja-yaml",
-    "**.y*ml*.jinja": "jinja-yaml",
-    "**.toml*.jinja": "jinja-toml",
-    "**.json[{]% endif %[}]": "json",
-    "**.md[{]% endif %[}]": "markdown",
-    "**.y*ml[{]% endif %[}]": "yaml",
-    "**.py[{]% endif %[}]": "python",
-    "**.toml[{]% endif %[}]": "toml"{% endif %}
-  },
-{%- endif %}
-{%- if is_template %}
+  },{% if is_template %}
   "maptz.regionfolder": {
     "[jinja-yaml]": {
       "foldStart": "# region [NAME]",
@@ -81,7 +62,7 @@
     "#video*",
     // END Ignore allcontributors links
   ],
-{%- if is_template %}
+{%- if using_ruff %}
   "ruff.configuration": "${workspaceFolder}/.config/ruff.toml",{% endif %}
   "typos.config": ".config/typos.toml"
 }

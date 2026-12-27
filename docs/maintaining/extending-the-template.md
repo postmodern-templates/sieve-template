@@ -7,7 +7,7 @@ this one with `project_type: Template`, which gives it its own copy of `template
 and then adds what its domain needs.
 
 What keeps this template correct has to carry over to yours. The render tests, Renovate
-coverage, CI on both platforms, and migrations for existing projects are all generic. This page
+coverage, CI on GitHub, and migrations for existing projects are all generic. This page
 covers applying them to what you add, starting with the decision that shapes the rest.
 
 ## Start here: will other templates build on yours?
@@ -55,9 +55,9 @@ records the answer.
 Everything in this template varies along a few axes. Every question, file, and check either
 applies to all combinations or is gated to the ones it belongs to:
 
-- **`developer_platform`** (`GitHub` / `Azure DevOps`): most capabilities exist on both
-  platforms. A GitHub Actions workflow has an Azure Pipelines counterpart, a GitHub secret has
-  a pipeline variable, and so on. `using_github` and `using_azdo` gate the differences.
+- **Platform**: every project from this template is on GitHub (`template_offers_azdo` is no),
+  so `copy-template-files` has folded the other platform's conditions and files out of
+  `template/`. Add GitHub content without platform conditions.
 - **`project_type`** (`Template` / `Standard`): `is_template` gates what only a Copier template
   needs (the `template/` subtree, the integration test scripts, this page), and `is_standard`
   is its complement. Whether your template keeps this axis is the decision above.
@@ -81,6 +81,15 @@ Follow [Adding a Dependency or Tool](development.md#adding-a-dependency-or-tool)
 them, and listing them in the `renovate_parent_dependencies` rule, so your own projects leave
 them to your template's updates.
 
+### Linting your projects' Python
+
+This template lints and formats Python with Ruff only in Template projects, for their scripts
+and tests. If your projects are Python code, change the default of `using_ruff` in your
+`copier.yml` to `true`. Every project then gets the Ruff pin in `mise.toml`, the `ruff check`
+and `ruff format` prek hooks, `.config/ruff.toml`, and the VS Code extension. The hooks pass
+`--config .config/ruff.toml`, so Ruff ignores a `[tool.ruff]` table in a project's
+`pyproject.toml`; set the rules your projects get in your `template/` copy of that file.
+
 ### Adding a new Copier question
 
 1. Add the question to `copier.yml`, with a `when:` or `validator:` if it's conditional or
@@ -93,32 +102,24 @@ them to your template's updates.
 1. If the question changes what a fresh `copier copy` sets up, update `_message_after_copy` and
    the template-questions reference in `docs/` to match.
 
-### Adding a new CI workflow or pipeline
+### Adding a new CI workflow
 
-1. Build both platform variants together; a gap left for later tends to stay. Follow the naming
-   convention: `Category (Auto/Manual): Name` on GitHub, `Category (Auto/Manual) - Name` on
-   Azure DevOps.
-1. Register it on Azure DevOps. Pipelines there are registered objects, not just files, so add
-   it to the `az pipelines create` tasks in `_tasks`.
-1. Add a check to the integration test scripts: a `check_*()` function, and on Azure DevOps the
-   pipeline's display name in `PIPELINE_DISPLAY_NAMES` in `integration_test_azdo.py`.
-1. Add what can't be automated to the integration test runbooks
-   (`docs/maintaining/integration-testing/runbook-github.md` and `runbook-azdo.md`) as exact
-   steps, such as checking a third-party bot's response.
+1. Follow the naming convention: `Category (Auto/Manual): Name`.
+1. Add a check to `integration_test_github.py`: a `check_*()` function.
+1. Add what can't be automated to the integration test runbook
+   (`docs/maintaining/integration-testing/runbook-github.md`) as exact steps, such as
+   checking a third-party bot's response.
 1. If it needs a secret, work through the next checklist too.
-1. Put any new SHA-pinned action, Azure Pipelines task version, or embedded tool version
-   through the dependency checklist above.
+1. Put any new SHA-pinned action or embedded tool version through the dependency checklist
+   above.
 
 ### Adding a new secret or credential
 
 1. Document its purpose and required scopes in `docs/reference/token-permissions.md`.
-1. Add it to the `provision-secrets` task (`gh secret set` or `az pipelines variable create`),
-   so setup stays one guided step.
-1. Check for it in every workflow or pipeline that uses it: the `require-secrets` composite
-   action on GitHub, or the equivalent guard step on Azure DevOps. A missing secret then fails
-   with a clear message instead of a confusing error later.
-1. Add it to the "Before CI works" secrets list in `_message_after_copy` for each platform that
-   needs it.
+1. Add it to the `provision-secrets` task (`gh secret set`), so setup stays one guided step.
+1. Check for it in every workflow that uses it with the `require-secrets` composite action. A
+   missing secret then fails with a clear message instead of a confusing error later.
+1. Add it to the "Before CI works" secrets list in `_message_after_copy`.
 1. If it can expire, consider an expiration check, for example in the monthly repo health
    check: authenticate as the credential, read the expiration date the platform's API reports,
    and notify before it lapses.
@@ -130,19 +131,12 @@ removal needs nothing extra: `copier update` deletes what the template dropped a
 it gained, like any other change.
 
 1. Update every reference to the old name: the integration test scripts, the manual
-   verification checklists, and any list that enumerates things by name, such as
-   `PIPELINE_DISPLAY_NAMES`. Those lists are the easiest reference to miss.
+   verification checklists, and any list that enumerates things by name. Those lists are the easiest reference to miss.
 1. If existing content has to change shape (reformatting a file so a tool can parse it, or
    converting old data), add a `_migrations` entry. Don't give it a `version:`: Copier checks
    that against the version of the template a project updates from, which in a child
    template's projects is the child's own version. Make it safe to rerun, a no-op once its work
    is done, and let it run on every update.
-
-!!! warning "Live registered objects aren't files"
-    Copier's diff only reaches files. An Azure DevOps pipeline registration exists only as a
-    remote API object, and `_tasks` runs only on `copier copy`, so renaming a pipeline's file
-    leaves its registration pointing at the old path. `migrate_pipeline_names.py` repoints the
-    registration in place, keeping its ID, run history, and variables; see its docstring.
 
 ### Testing what you add
 
@@ -158,9 +152,9 @@ your domain content, in three layers:
   every answer combination and checks for valid Jinja, YAML, and JSON, working internal links,
   and consistent config. New `ANSWER_MATRIX` entries and `validator:` constraints get exercised
   here.
-- **Integration testing** (`integration_test_github.py` and `integration_test_azdo.py`) creates
-  real repos and runs real workflows and pipelines against them. It catches regressions that
-  need a real API call, a running pipeline, or an external system. Run it before each release.
+- **Integration testing** (`integration_test_github.py`) creates
+  real repos and runs real workflows against them. It catches regressions that
+  need a real API call, a running workflow, or an external system. Run it before each release.
 - **The integration test runbooks** hold every step of a run, and their manual steps cover
   the rest: human judgment, and systems the scripts can't inspect, such as whether a bot
   responded.
@@ -185,7 +179,7 @@ content needs its own checks on top of the template-level layers:
   suite, linter, and type checker. Starter code that renders but doesn't work passes every
   template-level test and fails the first time a user runs it.
 - **CI that tests the workload** (the generated project's tests, linting, `terraform validate`)
-  goes through the same [Adding a new CI workflow or pipeline](#adding-a-new-ci-workflow-or-pipeline)
+  goes through the same [Adding a new CI workflow](#adding-a-new-ci-workflow)
   checklist as any other workflow.
 - **The domain's own dependencies and tools** (a package manager, a linter, a language server)
   go through the [Adding a new versioned dependency or tool](#adding-a-new-versioned-dependency-or-tool)
