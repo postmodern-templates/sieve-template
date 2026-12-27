@@ -1742,7 +1742,31 @@ lists combinations the questions' validators must reject.</p>
 </tr>
 <tr>
 <td><code>test_template_projects_get_no_sieve_files</code></td>
-<td>A Template project gets no <code>.config/sieve.toml</code> and no <code>.sieve</code> scripts</td>
+<td>A Template project gets no <code>.config/sieve.toml</code>, <code>.sieve</code> scripts, or <code>scripts/sieve.py</code></td>
+</tr>
+<tr>
+<td><code>test_deploy_checks_uploads_then_activates</code></td>
+<td>With a stand-in for sievelib's client, a deploy checks every script before uploading any, uploads the active one last, and activates it</td>
+</tr>
+<tr>
+<td><code>test_check_stores_nothing</code></td>
+<td>A check sends only CHECKSCRIPT</td>
+</tr>
+<tr>
+<td><code>test_failed_check_uploads_nothing</code></td>
+<td>A script the server rejects stops a deploy before any upload, with an error naming the script and carrying the server's message</td>
+</tr>
+<tr>
+<td><code>test_settings_and_starter_script_load</code></td>
+<td>The client loads the rendered <code>.config/sieve.toml</code> and starter script, with the active script last</td>
+</tr>
+<tr>
+<td><code>test_missing_credentials_are_named</code></td>
+<td>The client names each unset credential variable</td>
+</tr>
+<tr>
+<td><code>test_tasks_run_the_client</code></td>
+<td><code>mise run sieve-check</code> and <code>sieve-deploy</code> run the client with <code>uv run</code>, and it stops with a clear error without credentials</td>
 </tr>
 </tbody>
 </table>
