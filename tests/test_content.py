@@ -902,7 +902,10 @@ def test_copier_update_report(rendered, answers, tmp_path):
 
 
 # The secrets CI reads; a job that reads one through Key Vault has to fetch it first.
-_CI_SECRETS = ("APPRISE_URL", "GITHUB_COM_TOKEN", "CODECOV_TOKEN")
+_CI_SECRETS = (
+    "APPRISE_URL", "GITHUB_COM_TOKEN", "CODECOV_TOKEN",
+    "SIEVE_USERNAME", "SIEVE_PASSWORD",
+)  # fmt: skip
 
 
 def _azdo_jobs(node):

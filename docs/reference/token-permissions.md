@@ -29,3 +29,15 @@ service's URL format.
 (GitHub with `code_coverage` only.) The PR validation workflow uploads `coverage.xml` to
 [Codecov](https://codecov.io/) with this token. Copy it from the repo's settings page on
 codecov.io after installing the Codecov GitHub App (see [Prerequisites](../getting-started/prerequisites.md)).
+
+### SIEVE_USERNAME and SIEVE_PASSWORD
+
+(Standard projects only.) PR Validation and Sieve (Auto): Deploy sign in to the
+mail account's ManageSieve server with these, as `mise run sieve-check` and
+`mise run sieve-deploy` do locally.
+
+With Thundermail, **SIEVE_USERNAME** is the account's email address, and **SIEVE_PASSWORD** is
+an app password: create one in the Thundermail dashboard, so CI never holds the account's own
+password, and you can revoke it alone. With a manual server, use the sign-in your provider
+gives for ManageSieve, preferring an app-specific password where it offers one. CI signs in
+with SASL PLAIN, over TLS.

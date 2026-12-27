@@ -34,6 +34,16 @@ Optionally (via [`code_coverage`](template-questions.md#code_coverage-yes-no)), 
 
 Optionally (via [`secrets_store`](template-questions.md#secrets_store-platform-secrets-azure-key-vault)), CI reads its secrets from an Azure Key Vault at run time instead of from platform secrets, signing in through a federated identity, so no Azure credential is stored in GitHub. See [Azure Key Vault](../secret-management/azure-key-vault.md).
 
+## Sieve
+
+A Standard project made from this template manages a mail account's Sieve filters:
+
+- Thundermail, or any ManageSieve server, chosen by the
+  [`email_provider`](template-questions.md#email_provider-thundermail-manual) answer
+- `mise run sieve-check` checks the scripts against the server; `mise run sieve-deploy` deploys them
+- Every PR lints the scripts with [check-sieve](https://github.com/dburkart/check-sieve) and checks them against the server
+- Each push to `main` that changes them deploys them
+
 ## Repository Management
 
 - Creation of new repos and branches

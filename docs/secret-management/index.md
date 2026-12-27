@@ -9,6 +9,7 @@ how to get its value.
 | --- | --- |
 | `APPRISE_URL` | Monthly Maintenance, to notify when a template update is available (with `template_update_alerts`) |
 | `CODECOV_TOKEN` | (with `code_coverage` only) PR Validation, to upload coverage |
+| `SIEVE_USERNAME`, `SIEVE_PASSWORD` | (Standard projects only) PR Validation and Sieve (Auto): Deploy, to sign in to the mail server |
 
 ## Where CI Reads Them
 

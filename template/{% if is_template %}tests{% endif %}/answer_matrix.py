@@ -143,6 +143,9 @@ ANSWER_MATRIX = [
         "email_provider": "Manual",
         "sieve_host": "sieve.example.org",
         "sieve_tls": "STARTTLS",
+        # The only GitHub Standard entry on Key Vault, so the Sieve workflows' Key Vault
+        # wiring is checked.
+        "secrets_store": "Azure Key Vault",
     },
     {
         # The Azure DevOps entry that reads secrets from Azure Key Vault; see the GitHub

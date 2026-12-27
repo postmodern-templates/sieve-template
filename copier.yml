@@ -807,7 +807,8 @@ secrets_store:
     - Platform Secrets
     - Azure Key Vault
   default: Platform Secrets
-  when: "{{ developer_platform == 'Azure DevOps' or template_update_alerts or code_coverage }}"
+  # A Standard project always has secrets: the Sieve account's.
+  when: "{{ developer_platform == 'Azure DevOps' or template_update_alerts or code_coverage or project_type | default('Standard') == 'Standard' }}"
 
 # Defaults to no on a new copy and to yes for an existing project, which got these PRs
 # before this question existed, so every existing project answers it once on its next
@@ -1040,7 +1041,7 @@ key_vault_secrets:
     {%- if developer_platform == 'Azure DevOps' -%}
       [APPRISE_URL, GITHUB_COM_TOKEN]
     {%- else -%}
-      [{{ ((['APPRISE_URL'] if template_update_alerts else []) + (['CODECOV_TOKEN'] if code_coverage else [])) | join(', ') }}]
+      [{{ ((['APPRISE_URL'] if template_update_alerts else []) + (['CODECOV_TOKEN'] if code_coverage else []) + (['SIEVE_USERNAME', 'SIEVE_PASSWORD'] if project_type | default('Standard') == 'Standard' else [])) | join(', ') }}]
     {%- endif %}
   when: false
 
@@ -1102,6 +1103,9 @@ setup_checklist:
     - [ ] Add or remove badges at the top of README.md.
     - [ ] Replace docs/assets/images/readme-logo.png with your own logo, or remove that section from README.md.
     - [ ] Replace docs/assets/images/readme-screenshot.png with a screenshot of your project, or remove that section from README.md.
+    {%- if project_type | default('Standard') == 'Standard' %}
+    - [ ] {% if email_provider == 'Thundermail' %}Create an app password in the Thundermail dashboard{% else %}Get the mail account's ManageSieve sign-in from your provider{% endif %}, for SIEVE_USERNAME and SIEVE_PASSWORD.
+    {%- endif %}
     {%- if using_key_vault %}
     - [ ] Give CI access to your Azure Key Vault{% if using_github %} through an Entra app with federated credentials{% else %} through a workload identity service connection{% endif %}, and fill in {{ '.github/actions/key-vault-settings/action.yml' if using_github else '.azurepipelines/templates/key-vault-settings.yml' }}: see {{ parent_template_docs_url }}secret-management/azure-key-vault{{ parent_template_docs_suffix }}.
     - [ ] Add the secrets to the vault: {{ key_vault_secrets | join(', ') }}, each under its name in {{ '.github/actions/key-vault-settings/action.yml' if using_github else '.azurepipelines/templates/key-vault-settings.yml' }}. See {{ parent_template_docs_url }}reference/token-permissions{{ parent_template_docs_suffix }} for each value.

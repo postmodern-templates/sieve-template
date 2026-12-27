@@ -15,6 +15,7 @@ how to get its value.
 {%- endif %}{% if is_template or code_coverage %}
 | `CODECOV_TOKEN` | {% if is_template %}(with `code_coverage` only) {% endif %}PR Validation, to upload coverage |
 {%- endif %}
+| `SIEVE_USERNAME`, `SIEVE_PASSWORD` | {% if is_template %}(Standard projects only) {% endif %}PR Validation and Sieve (Auto): Deploy, to sign in to the mail server |
 {%- endif %}
 
 ## Where CI Reads Them

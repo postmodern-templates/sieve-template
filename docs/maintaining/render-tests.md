@@ -72,6 +72,7 @@ Checks the rendered content and config agree with each other, per `ANSWER_MATRIX
 | Test | Checks |
 | --- | --- |
 | `test_sieve_settings_match_answers` | A Standard project's `.config/sieve.toml` names the server its answers chose, and an active script that exists |
+| `test_sieve_workflows_wired` | In a Standard project, PR Validation runs check-sieve and `mise run sieve-check`, Sieve (Auto): Deploy runs on pushes to `main` and by hand, and the Sieve secrets reach `provision-secrets` or the Key Vault step |
 | `test_template_projects_get_no_sieve_files` | A Template project gets no `.config/sieve.toml`, `.sieve` scripts, or `scripts/sieve.py` |
 | `test_deploy_checks_uploads_then_activates` | With a stand-in for sievelib's client, a deploy checks every script before uploading any, uploads the active one last, and activates it |
 | `test_check_stores_nothing` | A check sends only CHECKSCRIPT |
