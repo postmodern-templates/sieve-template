@@ -1,0 +1,22 @@
+# The ManageSieve server this project's Sieve scripts are checked against and deployed
+# to. The account's user name and password come from the SIEVE_USERNAME and
+# SIEVE_PASSWORD environment variables, never from this file.
+
+[server]
+{%- if email_provider == 'Thundermail' %}
+# Thundermail's ManageSieve server, which accepts only implicit TLS.
+host = "mail.thundermail.com"
+port = 4190
+tls = "implicit"
+{%- else %}
+host = "{{ sieve_host }}"
+port = {{ sieve_port }}
+# "starttls" upgrades a plain connection; "implicit" encrypts it from the start.
+tls = "{{ 'implicit' if sieve_tls == 'Implicit TLS' else 'starttls' }}"
+{%- endif %}
+
+[scripts]
+# Every .sieve file here is uploaded under its file name, without the extension.
+directory = "src"
+# The script the server runs. Others run only when it includes them.
+active = "main"

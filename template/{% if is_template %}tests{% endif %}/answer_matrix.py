@@ -54,6 +54,12 @@ ANSWER_MATRIX = [
         "code_coverage": True,
         # Explicit, since it's also the default, so the coverage test sees both choices.
         "secrets_store": "Platform Secrets",
+        # This template's Standard projects default to no releases.
+        "releases": True,
+        "email_provider": "Manual",
+        "sieve_host": "mail.example.com",
+        "sieve_port": 2000,
+        "sieve_tls": "Implicit TLS",
     },
     {
         # The only GitHub Template that builds docs into the repo (docs_base()'s
@@ -89,7 +95,9 @@ ANSWER_MATRIX = [
         "license": "None",
         "zensical_target": "GitHub Pages",
         "lifecycle": "Inactive",
+        "releases": True,
         "agent_instructions": False,
+        "email_provider": "Thundermail",
         # The only entry that keeps Renovate on the parent's dependencies; every other
         # entry is a new copy, which defaults to no.
         "renovate_parent_dependencies": True,
@@ -131,6 +139,10 @@ ANSWER_MATRIX = [
         "zensical_target": "None",
         "_old_tag_overrides": {"zensical_target": "docs-site Directory in Repo"},
         "lifecycle": "Alpha",
+        "releases": True,
+        "email_provider": "Manual",
+        "sieve_host": "sieve.example.org",
+        "sieve_tls": "STARTTLS",
     },
     {
         # The Azure DevOps entry that reads secrets from Azure Key Vault; see the GitHub
@@ -300,6 +312,33 @@ INVALID_ANSWER_MATRIX = [
         "zensical_target": "docs-site Directory in Repo",
         "lifecycle": "Pre-Alpha",
         "expected_error": "Not Supported on Azure DevOps: choose None",
+    },
+    {
+        "id": "sieve-host-with-scheme-rejected",
+        **COMMON,
+        "developer_platform": "GitHub",
+        "github_username": "octocat",
+        "project_type": "Standard",
+        "project_visibility": "Private",
+        "license": "None",
+        "zensical_target": "None",
+        "email_provider": "Manual",
+        "sieve_host": "https://mail.example.com",
+        "expected_error": "Enter a bare host name",
+    },
+    {
+        "id": "sieve-port-out-of-range-rejected",
+        **COMMON,
+        "developer_platform": "GitHub",
+        "github_username": "octocat",
+        "project_type": "Standard",
+        "project_visibility": "Private",
+        "license": "None",
+        "zensical_target": "None",
+        "email_provider": "Manual",
+        "sieve_host": "mail.example.com",
+        "sieve_port": 70000,
+        "expected_error": "Enter a port from 1 to 65535",
     },
 ]
 

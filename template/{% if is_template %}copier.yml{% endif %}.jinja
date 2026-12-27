@@ -711,7 +711,9 @@ releases:
   type: bool
   help: |-
     Does this project publish versioned releases? No leaves out the release tooling (Knope, CHANGELOG.md, the release workflow or pipeline, and the lifecycle question), for a repo that deploys or configures something instead of shipping it.
-  default: true
+  # A Sieve project deploys its scripts to a mail server instead of shipping releases. A
+  # Template project isn't asked and always releases.
+  default: "{{ project_type | default('Standard') == 'Template' }}"
   when: "{{ project_type | default('Standard') == 'Standard' }}"
 
 project_name:
@@ -850,6 +852,52 @@ renovate_parent_dependencies:
     Should Renovate open PRs for the dependencies this project inherits from its parent template? No leaves them to template updates, which bring the same bumps without conflicting with them; yes keeps every pin current between updates.
   default: "{{ project_initialized | default(false) }}"
 # endregion Questions
+
+# region Sieve Questions
+# A Template project made from this one deploys no Sieve scripts of its own, so these
+# are asked only for Standard projects. A leaf template's copier.yml has no
+# project_type, and every project it makes is Standard.
+email_provider:
+  type: str
+  help: |-
+    Which email provider hosts the mailbox these Sieve scripts filter? Manual asks for its ManageSieve server instead.
+  choices:
+    - Thundermail
+    - Manual
+  default: Thundermail
+  when: "{{ project_type | default('Standard') == 'Standard' }}"
+
+sieve_host:
+  type: str
+  help: The ManageSieve server's host name, such as mail.example.com.
+  when: "{{ project_type | default('Standard') == 'Standard' and email_provider == 'Manual' }}"
+  validator: |-
+    {%- if not sieve_host.strip() -%}
+      Enter the ManageSieve server's host name.
+    {%- elif ' ' in sieve_host or '/' in sieve_host or ':' in sieve_host -%}
+      Enter a bare host name, such as mail.example.com, without a scheme, port, or path.
+    {%- endif %}
+
+sieve_port:
+  type: int
+  help: The ManageSieve server's port. 4190 is the standard port.
+  default: 4190
+  when: "{{ project_type | default('Standard') == 'Standard' and email_provider == 'Manual' }}"
+  validator: |-
+    {%- if sieve_port < 1 or sieve_port > 65535 -%}
+      Enter a port from 1 to 65535.
+    {%- endif %}
+
+sieve_tls:
+  type: str
+  help: |-
+    How does the server encrypt the connection? STARTTLS upgrades a plain connection, as RFC 5804 specifies; Implicit TLS encrypts it from the start.
+  choices:
+    - STARTTLS
+    - Implicit TLS
+  default: STARTTLS
+  when: "{{ project_type | default('Standard') == 'Standard' and email_provider == 'Manual' }}"
+# endregion Sieve Questions
 
 # region Post-Question Computed Values
 using_github:
