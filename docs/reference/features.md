@@ -40,7 +40,7 @@ A Standard project made from this template manages a mail account's Sieve filter
 
 - Thundermail, or any ManageSieve server, chosen by the
   [`email_provider`](template-questions.md#email_provider-thundermail-manual) answer
-- `mise run sieve-check` checks the scripts against the server; `mise run sieve-deploy` deploys them
+- `mise run sieve-import` copies the account's existing filters into the project; `mise run sieve-check` checks the scripts against the server; `mise run sieve-deploy` deploys them
 - Every PR lints the scripts with [check-sieve](https://github.com/dburkart/check-sieve) and checks them against the server
 - Each push to `main` that changes them deploys them
 

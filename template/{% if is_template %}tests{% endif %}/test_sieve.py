@@ -112,11 +112,23 @@ def sieve(template_source, tmp_path_factory):
 class FakeClient:
     """Stands in for sievelib's client: records each call, and refuses `refuse`."""
 
-    def __init__(self, refuse: str = "", errmsg: bytes = b"") -> None:
-        """Refuse calls to the method named `refuse`, with `errmsg`."""
+    def __init__(
+        self,
+        refuse: str = "",
+        errmsg: bytes = b"",
+        server: dict[str, str] | None = None,
+        active: str | None = None,
+    ) -> None:
+        """Refuse calls to the method named `refuse`, with `errmsg`.
+
+        `server` holds the scripts on the server, by name, and `active` names the one
+        it runs.
+        """
         self.calls: list[tuple] = []
         self.refuse = refuse
         self.errmsg = errmsg
+        self.server = server or {}
+        self.active = active
 
     def _call(self, method: str, *args: str) -> bool:
         self.calls.append((method, *args))
@@ -148,6 +160,26 @@ class FakeClient:
 
         """
         return self._call("setactive", scriptname)
+
+    def listscripts(self) -> tuple[str | None, list[str]] | None:
+        """Record a LISTSCRIPTS.
+
+        Returns:
+            The active script and the others, as sievelib returns them.
+
+        """
+        if not self._call("listscripts"):
+            return None
+        return self.active, [n for n in self.server if n != self.active]
+
+    def getscript(self, name: str) -> str | None:
+        """Record a GETSCRIPT.
+
+        Returns:
+            The script, without its final newline, as sievelib returns it.
+
+        """
+        return self.server[name].rstrip("\n") if self._call("getscript", name) else None
 
 
 SCRIPTS = {"helpers": "keep;", "main": 'require "include";\ninclude "helpers";'}
@@ -209,17 +241,87 @@ def test_missing_credentials_are_named(sieve, monkeypatch):
         module.credentials()
 
 
+def _import_setup(module, dest: Path, tmp_path: Path):
+    """Copy the rendered settings and starter script where an import can change them.
+
+    Returns:
+        The settings, and the settings file's path.
+
+    """
+    (tmp_path / ".config").mkdir()
+    config = tmp_path / ".config" / "sieve.toml"
+    config.write_text(
+        (dest / ".config" / "sieve.toml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "main.sieve").write_text("keep;\n", encoding="utf-8")
+    return module.load_settings(config), config
+
+
+def test_import_mirrors_the_server(sieve, tmp_path):
+    """An import writes each server script, drops the starter, and sets `active`."""
+    module, dest = sieve
+    settings, config = _import_setup(module, dest, tmp_path)
+    server = {"filters": 'require "fileinto";\nfileinto "A";\n', "lists": "keep;\n"}
+    client = FakeClient(server=server, active="filters")
+    assert module.import_scripts(client, settings, config) == ["filters", "lists"]  # noqa: S101
+    src = tmp_path / "src"
+    assert sorted(p.name for p in src.iterdir()) == ["filters.sieve", "lists.sieve"]  # noqa: S101
+    assert (src / "filters.sieve").read_text(encoding="utf-8") == server["filters"]  # noqa: S101
+    assert module.load_settings(config).active == "filters"  # noqa: S101
+    assert "# The script the server runs." in config.read_text(encoding="utf-8")  # noqa: S101
+    assert {call[0] for call in client.calls} == {"listscripts", "getscript"}  # noqa: S101
+
+
+def test_import_without_an_active_script_keeps_the_setting(sieve, tmp_path):
+    """With no active script on the server, an import leaves `active` as it was."""
+    module, dest = sieve
+    settings, config = _import_setup(module, dest, tmp_path)
+    client = FakeClient(server={"lists": "keep;\n"})
+    module.import_scripts(client, settings, config)
+    assert module.load_settings(config).active == "main"  # noqa: S101
+
+
+def test_import_rejects_names_that_cant_be_files(sieve, tmp_path):
+    """A script name with a path separator stops the import before it writes."""
+    module, dest = sieve
+    settings, config = _import_setup(module, dest, tmp_path)
+    client = FakeClient(server={"a/b": "keep;\n"}, active="a/b")
+    with pytest.raises(module.SieveError, match="a/b"):
+        module.import_scripts(client, settings, config)
+    assert (tmp_path / "src" / "main.sieve").is_file()  # noqa: S101
+
+
+def test_import_requires_committed_changes(sieve, tmp_path, monkeypatch):
+    """An import refuses to run while the scripts have uncommitted changes."""
+    module, _ = sieve
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q"], cwd=tmp_path, check=True)  # noqa: S603
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "main.sieve").write_text("keep;\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(module.SieveError, match="Commit or discard"):
+        module.require_committed([tmp_path / "src"])
+    subprocess.run([*git, "add", "-A"], cwd=tmp_path, check=True)  # noqa: S603
+    subprocess.run([*git, "commit", "-qm", "init"], cwd=tmp_path, check=True)  # noqa: S603
+    module.require_committed([tmp_path / "src"])
+
+
 def test_tasks_run_the_client(sieve):
     """Each Sieve task runs the client, which stops without an account.
 
-    It loads the settings and scripts first, then names both missing variables. The
-    test runs the script on this Python, not uv, since it stops before it imports
-    sievelib.
+    It loads the settings and scripts first (an import checks that Git has them all
+    committed), then names both missing variables. The test runs the script on this
+    Python, not uv, since it stops before it imports sievelib.
     """
     _, dest = sieve
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    if not (dest / ".git").exists():
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "init"]):
+            subprocess.run([*git, *args], cwd=dest, check=True)  # noqa: S603
     tasks = tomllib.loads((dest / "mise.toml").read_text(encoding="utf-8"))["tasks"]
     env = {k: v for k, v in os.environ.items() if not k.startswith("SIEVE_")}
-    for name in ("sieve-check", "sieve-deploy"):
+    for name in ("sieve-check", "sieve-deploy", "sieve-import"):
         args = shlex.split(tasks[name]["run"])
         assert args[:2] == ["uv", "run"]  # noqa: S101
         result = subprocess.run(  # noqa: S603

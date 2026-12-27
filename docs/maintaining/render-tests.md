@@ -79,4 +79,8 @@ Checks the rendered content and config agree with each other, per `ANSWER_MATRIX
 | `test_failed_check_uploads_nothing` | A script the server rejects stops a deploy before any upload, with an error naming the script and carrying the server's message |
 | `test_settings_and_starter_script_load` | The client loads the rendered `.config/sieve.toml` and starter script, with the active script last |
 | `test_missing_credentials_are_named` | The client names each unset credential variable |
-| `test_tasks_run_the_client` | `mise run sieve-check` and `sieve-deploy` run the client with `uv run`, and it stops with a clear error without credentials |
+| `test_import_mirrors_the_server` | An import writes each server script into `src/`, removes the files the server lacks, sets `active`, and calls only LISTSCRIPTS and GETSCRIPT |
+| `test_import_without_an_active_script_keeps_the_setting` | With no active script on the server, an import leaves `active` unchanged |
+| `test_import_rejects_names_that_cant_be_files` | A script name that can't be a file name stops the import before it writes anything |
+| `test_import_requires_committed_changes` | An import refuses to run while the scripts have uncommitted changes |
+| `test_tasks_run_the_client` | `mise run sieve-check`, `sieve-deploy`, and `sieve-import` run the client with `uv run`, and it stops with a clear error without credentials |

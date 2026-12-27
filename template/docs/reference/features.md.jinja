@@ -56,7 +56,7 @@ Build your own template from this one; it can keep receiving this template's upd
 
 - Thundermail, or any ManageSieve server, chosen by the
   {% if is_template %}[`email_provider`](template-questions.md#email_provider-thundermail-manual){% else %}`email_provider`{% endif %} answer
-- `mise run sieve-check` checks the scripts against the server; `mise run sieve-deploy` deploys them
+- `mise run sieve-import` copies the account's existing filters into the project; `mise run sieve-check` checks the scripts against the server; `mise run sieve-deploy` deploys them
 - Every PR lints the scripts with [check-sieve](https://github.com/dburkart/check-sieve) and checks them against the server
 - Each push to `main` that changes them deploys them
 {%- if not is_template %}; see [Sieve Scripts](../sieve-scripts.md)
