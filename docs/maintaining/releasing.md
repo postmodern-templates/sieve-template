@@ -30,8 +30,7 @@ use.
 
 ## Prereleases
 
-To cut a prerelease (`alpha`, `beta`, or `rc`), run the "Release (Auto): Prepare Release PR" workflow from the Actions tab on GitHub, or the
-"Release (Auto) - Prepare & Publish Release" pipeline from Azure Pipelines on Azure DevOps, and choose a label (on Azure DevOps, a label other than `none`). Each run increments that label's number (`1.1.0-alpha.0`, then
+To cut a prerelease (`alpha`, `beta`, or `rc`), run the "Release (Auto): Prepare Release PR" workflow from the Actions tab and choose a label. Each run increments that label's number (`1.1.0-alpha.0`, then
 `.1`). The same label can't run twice at the same commit, so push a new commit first; a
 different label (`alpha` to `beta`) can run at any commit.
 
@@ -46,3 +45,20 @@ release PR publishes it.
 
 The same file pins any other version: change the version in it and merge. Knope ignores it once
 the released version reaches it, so it never needs removing.
+
+## Releasing from a Line
+
+A [maintenance line](branching.md#maintenance-lines), `release/<major>.x`, releases the same way
+as `main`: each push to it opens or updates its own release PR, from branch
+`knope/release-<major>.x`, and merging that PR publishes the release. Knope computes the version
+from the line's own last release, so a line's fixes and `main`'s never mix. A line differs from
+`main` in these ways:
+
+- It releases only its own major. When its commits would bump past it, as a breaking change
+  does after `1.0.0`, its release PR fails; revert that change on the line.
+- Prereleases run from `main` only.
+- `.config/knope-release-override.json` applies to `main` only.
+- Its changelog entries stay on its branch; `main`'s `CHANGELOG.md` doesn't list them.
+- On GitHub, the **Latest** badge stays on the newest release, and the
+  line's docs publish under the release's version and its major's alias (such as `1.x`),
+  leaving `latest` on the newest release.

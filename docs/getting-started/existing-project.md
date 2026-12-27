@@ -20,14 +20,12 @@
    existing project's root:
 
     ```bash
-    mise x "--" copier copy --trust https://github.com/postmodern-templates/sieve-template ~/path-to-existing-project
+    mise x "--" copier copy --trust https://github.com/postmodern-templates/sieve-template $HOME/path-to-existing-project
     ```
 
     See [Template Questions](../reference/template-questions.md) for what each prompt controls.
 
-1. For the Repo Setup Actions question, choose `Set Repo Rules` on GitHub or `None` on Azure
-   DevOps. Azure DevOps reads pipeline YAML from the remote repo, so register its pipelines by
-   hand once the files are pushed; see [Manual Repo Settings](../reference/manual-repo-settings.md).
+1. For the Repo Setup Actions question, choose `Set Repo Rules`.
 
 1. Answer the other questions for your project.
 

@@ -43,15 +43,24 @@ questions have since been renamed, so update once with a command that supplies b
    `.config/copier-answers.yml` and commit that on its own.
 
 1. Template projects only: Copier doesn't manage `template/`, so remove the files the parent
-   deleted from it since your version yourself. From your project's root (in Git Bash on
-   Windows), with your answers file's `_commit` as `<old-version>` and the release you're
-   updating to as `<new-version>`:
+   deleted from it since your version yourself. From your project's root, with your answers
+   file's `_commit` as `<old-version>` and the release you're updating to as `<new-version>`:
 
-    ```bash
-    git clone --branch <new-version> https://github.com/postmodern-templates/sieve-template ~/template-clone
-    git -C ~/template-clone diff --name-only --no-renames --diff-filter=D <old-version> <new-version> -- template | xargs -I{} git rm -q --ignore-unmatch "{}"
-    git commit -m "chore: remove files the parent template deleted"
-    ```
+    === "Bash/Zsh/etc"
+
+        ```bash
+        git clone --branch <new-version> https://github.com/postmodern-templates/sieve-template ~/template-clone
+        git -C ~/template-clone diff --name-only --no-renames --diff-filter=D <old-version> <new-version> -- template | xargs -I{} git rm -q --ignore-unmatch "{}"
+        git commit -m "chore: remove files the parent template deleted"
+        ```
+
+    === "PowerShell"
+
+        ```powershell
+        git clone --branch <new-version> https://github.com/postmodern-templates/sieve-template $HOME/template-clone
+        git -C $HOME/template-clone diff --name-only --no-renames --diff-filter=D <old-version> <new-version> -- template | ForEach-Object { git rm -q --ignore-unmatch $_ }
+        git commit -m "chore: remove files the parent template deleted"
+        ```
 
 1. From your project's root, run the update. If your answers file has
    `project_short_description`, add `-d project_description="<same text>"`; if it has
@@ -65,19 +74,25 @@ questions have since been renamed, so update once with a command that supplies b
     the repo again from your recorded answers. Copier's migrations still run, so the version
     file and changelog headings are handled the same way as on the other path.
 
-1. Template projects only: copy the parent's current `template/` into yours (in Git Bash on
-   Windows), which the skipped tasks would otherwise have done:
+1. Template projects only: copy the parent's current `template/` into yours, which the skipped
+   tasks would otherwise have done:
 
-    ```bash
-    cp -r ~/template-clone/template/. template/
-    ```
+    === "Bash/Zsh/etc"
+
+        ```bash
+        cp -r ~/template-clone/template/. template/
+        ```
+
+    === "PowerShell"
+
+        ```powershell
+        Get-ChildItem -Force $HOME/template-clone/template | Copy-Item -Destination template -Recurse -Force
+        ```
 
 1. Resolve conflicts and review `.changeset/` as for any update, then work through
    [After either path](#after-either-path).
 
 ## After either path
-
-On GitHub:
 
 - **Close the old release PR.** A project from before v0.8.0 released with release-please;
   close any open release-please PR and delete its branch. Knope opens its own.
@@ -96,31 +111,6 @@ On GitHub:
 - **Check the repo settings.** Code scanning and private vulnerability reporting, which a fresh
   copy enables when it creates a public repo, aren't applied by an update; see
   [Manual Repo Settings](../reference/manual-repo-settings.md).
-
-On Azure DevOps:
-
-- **Repoint renamed and merged pipelines.** v0.8.0 renamed the files under `.azurepipelines/`,
-  and 1.0.0 merges the Copier Update Check, Renovate, and Repo Health Check pipelines into
-  `Maint (Auto) - Monthly Maintenance`, merges Create Prerelease into the release pipeline, and
-  renames the docs pipeline to `Docs (Auto) - Zensical Build & Commit`, as on GitHub. Once
-  the update has merged to `main`, run `mise run migrate-azdo-pipeline-names`. It repoints
-  the Renovate registration (or another of the three) at Monthly Maintenance, keeping its
-  variables, deletes the other merged registrations, and repoints any v0.8.0-renamed one.
-  Azure DevOps reads pipeline YAML from `main`, so running it before the merge breaks every
-  pipeline run until the new files get there. Monthly Maintenance needs `APPRISE_URL` and
-  `GITHUB_COM_TOKEN`; add whichever its registration lacks (see
-  [Secrets and Tokens](../reference/token-permissions.md)).
-- **Add `GITHUB_COM_TOKEN`.** The Renovate pipeline now requires it, since Renovate skips every
-  dependency hosted on github.com without one, and the other pipelines use it to keep mise's
-  downloads under github.com's rate limit; `mise run provision-secrets` sets it on all of them. See
-  [Secrets and Tokens](../reference/token-permissions.md#github_com_token).
-- **Register new pipelines.** A pipeline added since your version that no old one was merged
-  into isn't registered by an update or by `migrate-azdo-pipeline-names`, which warns about
-  it. Register each `.yml` directly in `.azurepipelines/` that isn't yet, and delete any
-  registration whose file no longer exists; see
-  [Manual Repo Settings](../reference/manual-repo-settings.md).
-
-Everywhere:
 
 - **Set new secrets.** Run `mise run provision-secrets`; see
   [Secrets and Tokens](../reference/token-permissions.md).
@@ -145,8 +135,6 @@ These docs moved in 1.0.0. Update any links or bookmarks that point at their 0.8
 | `extending-the-template` | [`maintaining/extending-the-template`](extending-the-template.md) |
 | `integration-testing` | [`maintaining/integration-testing/`](integration-testing/index.md) |
 | `manual-verification-github` | [`maintaining/integration-testing/runbook-github`](integration-testing/runbook-github.md) |
-| `manual-verification-azdo` | [`maintaining/integration-testing/runbook-azdo`](integration-testing/runbook-azdo.md) |
 | `template-questions`, `lifecycle-management`, `public-vs-private-repos` | [`reference/template-questions`](../reference/template-questions.md) |
 | `token-permissions` | [`reference/token-permissions`](../reference/token-permissions.md) |
 | `manual-repo-settings` | [`reference/manual-repo-settings`](../reference/manual-repo-settings.md) |
-| `platform-notes/azure-devops` | [`reference/azure-devops`](../reference/azure-devops.md) |

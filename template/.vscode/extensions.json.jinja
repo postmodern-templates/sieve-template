@@ -1,17 +1,12 @@
 {
   "recommendations": [
 {%- if is_template %}
-    "astral-sh.ty",
+    "astral-sh.ty",{% endif %}
+{%- if using_ruff %}
     "charliermarsh.ruff",{% endif %}
-{%- if is_template or (is_standard and using_github) %}
-    "github.vscode-github-actions",{% endif %}
+    "github.vscode-github-actions",
     "hverlin.mise-vscode",
-{%- if is_template or (is_standard and using_github) %}
-    "jimeh.actionlint",{% endif %}
-    "maptz.regionfolder",
-{%- if is_template or (is_standard and using_azdo) %}
-    "ms-azure-devops.azure-pipelines",{% endif %}
-{%- if is_template %}
+    "maptz.regionfolder",{% if is_template %}
     "ms-python.debugpy",
     "ms-python.python",
     "ms-python.vscode-pylance",

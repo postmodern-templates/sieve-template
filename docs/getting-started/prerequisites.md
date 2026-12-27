@@ -28,26 +28,11 @@
     GitHub sends a scheduled workflow's notifications to whoever created the workflow or last
     changed its cron schedule, not to everyone with access to the repo.
 
-=== "Azure DevOps"
+## Secrets
 
-    ### One-Time Actions per Azure DevOps Project
-
-    So that squash-merge commit titles stay valid Conventional Commits, turn off **Include PR ID
-    in the completion commit message title by default** under **Project settings >
-    Repositories > Settings > All Repositories Settings**.
-
-    The release, docs, and Renovate pipelines push branches and open PRs as the pipeline's build
-    service identity. Which identity that is depends on **Project settings > Pipelines > Settings >
-    Limit job authorization scope to current project for non-release pipelines**: when it's on
-    (the default for new projects), pipelines run as `<Project> Build Service (<Org>)`; when it's
-    off, as `Project Collection Build Service (<Org>)`.
-
-    Under **Project settings > Repositories > Security**, select that identity and set these to
-    **Allow**:
-
-    - `Contribute`
-    - `Contribute to pull requests`
-    - `Create branch`
+CI never keeps credentials in the repo: it reads them at run time from a secret store. Set
+up the store and its secrets before the first run: see
+[Secret Management](../secret-management/index.md).
 
 ## Workstation Prerequisites
 
@@ -71,23 +56,5 @@
         ```
     1. Set up Git authentication over HTTPS, with either:
         - `gh auth setup-git`, so Git reuses the GitHub CLI's credentials.
-        - [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager), which
-          also handles Azure DevOps. Git for Windows includes it; on macOS and Linux, install it
+        - [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager). Git for Windows includes it; on macOS and Linux, install it
           separately.
-
-=== "Azure DevOps"
-
-    1. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli).
-    1. Install its Azure DevOps extension and log in:
-        ```
-        az extension add --name azure-devops
-        az login --allow-no-subscriptions --use-device-code
-        ```
-    1. Install [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager) to
-       authenticate Git over HTTPS. Git for Windows includes it; on macOS and Linux, install it
-       separately.
-    1. Sign Git in to your organization, replacing both `<org>`s, and enter the code it prints at
-       the page it names. Git Credential Manager keeps its own sign-in, separate from `az login`:
-        ```
-        echo url=https://<org>@dev.azure.com/<org>/ | git -c credential.msauthFlow=devicecode credential fill | git credential approve
-        ```
