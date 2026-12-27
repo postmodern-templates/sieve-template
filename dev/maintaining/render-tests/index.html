@@ -1769,8 +1769,24 @@ lists combinations the questions' validators must reject.</p>
 <td>The client names each unset credential variable</td>
 </tr>
 <tr>
+<td><code>test_import_mirrors_the_server</code></td>
+<td>An import writes each server script into <code>src/</code>, removes the files the server lacks, sets <code>active</code>, and calls only LISTSCRIPTS and GETSCRIPT</td>
+</tr>
+<tr>
+<td><code>test_import_without_an_active_script_keeps_the_setting</code></td>
+<td>With no active script on the server, an import leaves <code>active</code> unchanged</td>
+</tr>
+<tr>
+<td><code>test_import_rejects_names_that_cant_be_files</code></td>
+<td>A script name that can't be a file name stops the import before it writes anything</td>
+</tr>
+<tr>
+<td><code>test_import_requires_committed_changes</code></td>
+<td>An import refuses to run while the scripts have uncommitted changes</td>
+</tr>
+<tr>
 <td><code>test_tasks_run_the_client</code></td>
-<td><code>mise run sieve-check</code> and <code>sieve-deploy</code> run the client with <code>uv run</code>, and it stops with a clear error without credentials</td>
+<td><code>mise run sieve-check</code>, <code>sieve-deploy</code>, and <code>sieve-import</code> run the client with <code>uv run</code>, and it stops with a clear error without credentials</td>
 </tr>
 </tbody>
 </table>

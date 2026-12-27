@@ -1832,7 +1832,7 @@
 <ul>
 <li>Thundermail, or any ManageSieve server, chosen by the
   <a href="../template-questions/#email_provider-thundermail-manual"><code>email_provider</code></a> answer</li>
-<li><code>mise run sieve-check</code> checks the scripts against the server; <code>mise run sieve-deploy</code> deploys them</li>
+<li><code>mise run sieve-import</code> copies the account's existing filters into the project; <code>mise run sieve-check</code> checks the scripts against the server; <code>mise run sieve-deploy</code> deploys them</li>
 <li>Every PR lints the scripts with <a href="https://github.com/dburkart/check-sieve">check-sieve</a> and checks them against the server</li>
 <li>Each push to <code>main</code> that changes them deploys them</li>
 </ul>
