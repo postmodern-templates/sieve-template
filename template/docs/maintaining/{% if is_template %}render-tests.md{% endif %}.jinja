@@ -66,3 +66,10 @@ Checks the rendered content and config agree with each other, per `ANSWER_MATRIX
 | --- | --- |
 | `test_answer_matrix_covers_all_choices` | Every choice of every question appears in some `ANSWER_MATRIX` entry |
 | `test_warn_on_unanswered_required_questions` | Warns about a question with no default that no entry answers |
+
+## `tests/test_sieve.py`
+
+| Test | Checks |
+| --- | --- |
+| `test_sieve_settings_match_answers` | A Standard project's `.config/sieve.toml` names the server its answers chose, and an active script that exists |
+| `test_template_projects_get_no_sieve_files` | A Template project gets no `.config/sieve.toml` and no `.sieve` scripts |

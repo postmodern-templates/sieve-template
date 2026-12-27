@@ -74,12 +74,12 @@ keeps its current behavior. Answering no then removes the template-only files fr
 Asked only for `Standard`: whether the project publishes versioned releases. A Template project
 always does.
 
-- **Yes** (the default) sets up the release tooling: [Knope](https://knope.tech/),
-  `CHANGELOG.md`, the release workflows, and the
-  [`lifecycle`](#lifecycle-pre-alpha-alpha-beta-stable-inactive) question.
-- **No** leaves all of that out, for a repo that deploys or configures something instead of
-  shipping it, such as one that runs a Helmfile against a cluster. An existing project that
-  answers no loses its release tooling on that update.
+- **Yes** sets up the release tooling: [Knope](https://knope.tech/), `CHANGELOG.md`, the
+  release workflows, and the [`lifecycle`](#lifecycle-pre-alpha-alpha-beta-stable-inactive)
+  question.
+- **No** (the default) leaves all of that out, for a repo that deploys or configures something
+  instead of shipping it, as a Sieve project deploys its scripts to a mail server. An existing
+  project that answers no loses its release tooling on that update.
 
 A template whose projects never release, such as one for deployment repos, can stop asking:
 in its `copier.yml`, set the question's `default: false` and `when: false`.
@@ -182,3 +182,26 @@ Template project, the pins under `template/`.
   including any that share a name with a parent's but live in its own manifests.
 - **Yes** (the default for a project that existed before this question) keeps every pin
   current between updates, at the cost of those conflicts.
+
+## `email_provider`: Thundermail / Manual
+
+Which provider hosts the mailbox the project's Sieve scripts filter. It sets the ManageSieve
+server in `.config/sieve.toml`, which the project checks its scripts against and deploys them
+to. Asked only for Standard projects: a Template project deploys no scripts of its own.
+
+- **Thundermail** (the default) uses `mail.thundermail.com` on port 4190 with implicit TLS.
+  Sign in with an app password from the Thundermail dashboard, not your account password.
+- **Manual** asks for the server in the three questions below.
+
+## Manual server: `sieve_host` / `sieve_port` / `sieve_tls`
+
+Asked only when `email_provider` is `Manual`.
+
+- **`sieve_host`**: the server's bare host name, such as `mail.example.com`.
+- **`sieve_port`**: its port; 4190, the standard ManageSieve port, by default.
+- **`sieve_tls`**: `STARTTLS` (the default, as RFC 5804 specifies) upgrades a plain connection;
+  `Implicit TLS` encrypts it from the start. Check your provider's documentation for which one
+  its server accepts.
+
+To change the server later, edit `.config/sieve.toml`, or update with new answers, such as
+`mise run copier-update -- --data sieve_host=mail.example.org`.
