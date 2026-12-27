@@ -1,0 +1,59 @@
+name: "Sieve (Auto): Deploy"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - .config/sieve.toml
+      - scripts/sieve.py
+      - .github/workflows/sieve-auto-deploy.yml
+  # Redeploys from the Actions tab, such as after a script was changed on the server.
+  workflow_dispatch:
+
+# One deploy at a time; a push during a deploy waits, then deploys the newest commit.
+concurrency:
+  group: {% raw %}${{ github.workflow }}{% endraw %}
+  cancel-in-progress: false
+
+env:
+  MISE_ENV: ci
+
+jobs:
+  sieve-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+{%- if using_key_vault %}
+      id-token: write # Signs in to Azure to read Key Vault
+{%- endif %}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
+        with:
+          version: 2026.12.13 # jdx/mise
+{%- if using_key_vault %}
+      - name: Read Secrets from Key Vault
+        uses: ./.github/actions/key-vault-secrets
+        with:
+          secrets: |
+            SIEVE_USERNAME
+            SIEVE_PASSWORD
+{%- else %}
+      - name: Validate Secrets Exist
+        uses: ./.github/actions/require-secrets
+        with:
+          secrets: |
+            SIEVE_USERNAME={% raw %}${{ secrets.SIEVE_USERNAME }}{% endraw %}
+            SIEVE_PASSWORD={% raw %}${{ secrets.SIEVE_PASSWORD }}{% endraw %}
+{%- endif %}
+      - name: Deploy Sieve Scripts
+        shell: bash
+{%- if not using_key_vault %}
+        env:
+          SIEVE_USERNAME: {% raw %}${{ secrets.SIEVE_USERNAME }}{% endraw %}
+          SIEVE_PASSWORD: {% raw %}${{ secrets.SIEVE_PASSWORD }}{% endraw %}
+{%- endif %}
+        run: mise run sieve-deploy

@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from conftest import RENDERABLE_ANSWERS, _render
 
 STANDARD_ANSWERS = [
@@ -56,6 +57,38 @@ def test_template_projects_get_no_sieve_files(template_source, tmp_path: Path, a
     assert not (dest / ".config" / "sieve.toml").exists()  # noqa: S101
     assert not list(dest.glob("**/*.sieve"))  # noqa: S101
     assert not (dest / "scripts" / "sieve.py").exists()  # noqa: S101
+
+
+@pytest.mark.parametrize("answers", STANDARD_ANSWERS, ids=lambda a: a["id"])
+def test_sieve_workflows_wired(template_source, tmp_path: Path, answers):
+    """PR Validation checks the scripts, and a push to main deploys them.
+
+    Both read the account, and the secrets reach provision-secrets, or the Key Vault
+    step when the project reads them from a vault.
+    """
+    dest = tmp_path / "out"
+    _render(template_source, dest, answers)
+    workflows = dest / ".github" / "workflows"
+    check_text = (workflows / "test-auto-prvalidation.yml").read_text("utf-8")
+    check = yaml.safe_load(check_text)
+    deploy_text = (workflows / "sieve-auto-deploy.yml").read_text(encoding="utf-8")
+    deploy = yaml.safe_load(deploy_text)
+    # PyYAML reads the bare `on` key as True.
+    assert "pull_request" in check[True]  # noqa: S101
+    assert deploy[True]["push"]["branches"] == ["main"]  # noqa: S101
+    assert "workflow_dispatch" in deploy[True]  # noqa: S101
+    check_runs = [s.get("run", "") for s in check["jobs"]["tests"]["steps"]]
+    assert any(r.startswith("check-sieve ") for r in check_runs)  # noqa: S101
+    assert "mise run sieve-check" in check_runs  # noqa: S101
+    assert "mise run sieve-deploy" in deploy_text  # noqa: S101
+    if answers.get("secrets_store") == "Azure Key Vault":
+        assert "SIEVE_PASSWORD\n" in check_text  # noqa: S101
+        assert "SIEVE_PASSWORD\n" in deploy_text  # noqa: S101
+    else:
+        tasks = tomllib.loads((dest / "mise.toml").read_text(encoding="utf-8"))
+        run = tasks["tasks"]["provision-secrets"]["run"]
+        assert "gh secret set SIEVE_USERNAME" in run  # noqa: S101
+        assert "gh secret set SIEVE_PASSWORD" in run  # noqa: S101
 
 
 @pytest.fixture(scope="module")

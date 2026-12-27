@@ -19,10 +19,10 @@ permissions:
 
 jobs:
   tests:
-{%- if using_key_vault and code_coverage %}
+{%- if using_key_vault and (code_coverage or is_standard) %}
     permissions:
       contents: read
-      id-token: write # Signs in to Azure to read CODECOV_TOKEN from Key Vault
+      id-token: write # Signs in to Azure to read secrets from Key Vault
 {%- endif %}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -89,6 +89,50 @@ jobs:
         shell: bash
         run: |-
           mise x -- pytest tests/
+{%- endif %}
+{%- if is_standard %}
+      # check-sieve publishes no release binaries, and only its Snap Store edge channel
+      # has 1.0, so this install isn't pinned; the log records the revision it got.
+      - name: Install check-sieve
+        shell: bash
+        run: |
+          sudo snap install check-sieve --edge
+          snap list check-sieve
+      - name: Lint Sieve Scripts
+        shell: bash
+        run: check-sieve src/*.sieve
+      # GitHub gives a PR from a fork no secrets{% if using_key_vault %} and no OIDC token{% endif %}, so it gets the
+      # lint alone.
+      - name: Skip Sieve Server Check on Forks
+        if: github.event.pull_request.head.repo.fork
+        shell: bash
+        run: echo "::notice title=Sieve Server Check Skipped::A PR from a fork gets no secrets, so only the lint ran. Run 'mise run sieve-check' locally to check against the server."
+{%- if using_key_vault %}
+      - name: Read Sieve Secrets from Key Vault
+        if: {% raw %}${{ !github.event.pull_request.head.repo.fork }}{% endraw %}
+        uses: ./.github/actions/key-vault-secrets
+        with:
+          secrets: |
+            SIEVE_USERNAME
+            SIEVE_PASSWORD
+{%- else %}
+      - name: Validate Sieve Secrets Exist
+        if: {% raw %}${{ !github.event.pull_request.head.repo.fork }}{% endraw %}
+        uses: ./.github/actions/require-secrets
+        with:
+          secrets: |
+            SIEVE_USERNAME={% raw %}${{ secrets.SIEVE_USERNAME }}{% endraw %}
+            SIEVE_PASSWORD={% raw %}${{ secrets.SIEVE_PASSWORD }}{% endraw %}
+{%- endif %}
+      - name: Check Sieve Scripts Against the Server
+        if: {% raw %}${{ !github.event.pull_request.head.repo.fork }}{% endraw %}
+        shell: bash
+{%- if not using_key_vault %}
+        env:
+          SIEVE_USERNAME: {% raw %}${{ secrets.SIEVE_USERNAME }}{% endraw %}
+          SIEVE_PASSWORD: {% raw %}${{ secrets.SIEVE_PASSWORD }}{% endraw %}
+{%- endif %}
+        run: mise run sieve-check
 {%- endif %}
 {%- if code_coverage %}
 {%- if using_key_vault %}

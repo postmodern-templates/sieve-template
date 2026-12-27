@@ -50,6 +50,18 @@ Build your own template from this one; it can keep receiving this template's upd
 {% if is_template %}Optionally (via [`secrets_store`](template-questions.md#secrets_store-platform-secrets-azure-key-vault)), CI{% else %}CI{% endif %} reads its secrets from an Azure Key Vault at run time instead of from platform secrets, signing in through a federated identity, so no Azure credential is stored in GitHub. See [Azure Key Vault](../secret-management/azure-key-vault.md).
 {%- endif %}
 
+## Sieve
+
+{% if is_template %}A Standard project made from this template{% else %}This project{% endif %} manages a mail account's Sieve filters:
+
+- Thundermail, or any ManageSieve server, chosen by the
+  {% if is_template %}[`email_provider`](template-questions.md#email_provider-thundermail-manual){% else %}`email_provider`{% endif %} answer
+- `mise run sieve-check` checks the scripts against the server; `mise run sieve-deploy` deploys them
+- Every PR lints the scripts with [check-sieve](https://github.com/dburkart/check-sieve) and checks them against the server
+- Each push to `main` that changes them deploys them
+{%- if not is_template %}; see [Sieve Scripts](../sieve-scripts.md)
+{%- endif %}
+
 ## Repository Management
 
 {% if is_template -%}

@@ -156,9 +156,10 @@ else there reads. `mise run copier-update` still updates the project whenever yo
 
 ## `secrets_store`: Platform Secrets / Azure Key Vault
 
-Where CI reads its secrets (`APPRISE_URL` with `template_update_alerts` and `CODECOV_TOKEN` with `code_coverage`); see
-[Secrets and Tokens](token-permissions.md). A project with neither reads no secrets, so
-Copier doesn't ask, and uses Platform Secrets.
+Where CI reads its secrets (`APPRISE_URL` with `template_update_alerts`, `CODECOV_TOKEN` with
+`code_coverage`, and, in a Standard project, `SIEVE_USERNAME` and `SIEVE_PASSWORD`); see
+[Secrets and Tokens](token-permissions.md). A Template project with neither of the first two
+reads no secrets, so Copier doesn't ask, and uses Platform Secrets.
 
 - **Platform Secrets** (the default) keeps them as GitHub Actions secrets.
 - **Azure Key Vault** reads them from a vault at run time, signing in through a federated

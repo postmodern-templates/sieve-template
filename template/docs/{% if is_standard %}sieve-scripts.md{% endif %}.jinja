@@ -1,0 +1,48 @@
+# Sieve Scripts
+
+This project keeps a mail account's [Sieve](https://www.rfc-editor.org/rfc/rfc5228) filters in
+Git, checks every change, and deploys `main` to the mail server over
+[ManageSieve](https://www.rfc-editor.org/rfc/rfc5804).
+
+## Where Things Live
+
+- **`src/`** holds the scripts, one `.sieve` file each. Each one is uploaded under its file
+  name without the extension, so `src/main.sieve` becomes the script `main`.
+- **`.config/sieve.toml`** names the server{% if email_provider == 'Thundermail' %} (Thundermail's){% endif %}
+  and the `active` script: the one the server runs on each incoming message. The others run
+  only when the active one includes them with the `include` extension.
+
+## Checking Scripts
+
+Set the account's sign-in, then ask the server to check every script without storing any:
+
+```sh
+export SIEVE_USERNAME=<address> SIEVE_PASSWORD=<password>
+```
+
+```sh
+mise run sieve-check
+```
+
+[Secrets and Tokens](reference/token-permissions.md#sieve_username-and-sieve_password) says
+where the values come from.
+
+On every PR, **PR Validation** checks the scripts in two steps:
+
+1. [check-sieve](https://github.com/dburkart/check-sieve) lints each script offline.
+1. The mail server checks each script with CHECKSCRIPT, as `mise run sieve-check` does. The
+   server has the final say, since it runs the scripts. A PR from a fork gets no secrets, so
+   it gets the lint alone.
+
+## Deploying
+
+Each push to `main` that changes `src/`, `.config/sieve.toml`, or the client runs
+**Sieve (Auto): Deploy**, which:
+
+1. Checks every script again, and stops before uploading any if one fails.
+1. Uploads each script, the active one last, replacing the server's copy of the same name.
+1. Makes the active script the one the server runs.
+
+Scripts on the server that `src/` doesn't have are left alone. To deploy without a change,
+such as after editing a script on the server, run the workflow from the Actions tab, or run
+`mise run sieve-deploy` locally.
