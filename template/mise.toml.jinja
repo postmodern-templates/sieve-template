@@ -77,6 +77,13 @@ run = "uv run scripts/sieve.py check"
 # Checks every script, uploads each one, then activates the one .config/sieve.toml
 # names. Signs in as SIEVE_USERNAME with SIEVE_PASSWORD.
 run = "uv run scripts/sieve.py deploy"
+
+[tasks.sieve-import]
+# Copies every script on the mail server into .config/sieve.toml's directory, removes
+# the .sieve files there the server doesn't have, and sets `active` to the server's
+# active script. Changes nothing on the server. Run it once, before the first deploy,
+# to start from the filters the account already has.
+run = "uv run scripts/sieve.py import"
 {%- endif %}
 
 {%- if not using_key_vault and key_vault_secrets %}

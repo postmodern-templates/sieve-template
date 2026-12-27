@@ -12,20 +12,39 @@ Git, checks every change, and deploys `main` to the mail server over
   and the `active` script: the one the server runs on each incoming message. The others run
   only when the active one includes them with the `include` extension.
 
-## Checking Scripts
+## Signing In Locally
 
-Set the account's sign-in, then ask the server to check every script without storing any:
+The local tasks below read the account's sign-in from two environment variables;
+[Secrets and Tokens](reference/token-permissions.md#sieve_username-and-sieve_password) says
+where the values come from:
 
 ```sh
 export SIEVE_USERNAME=<address> SIEVE_PASSWORD=<password>
 ```
 
+## Starting from Existing Filters
+
+A new project starts with an example `src/main.sieve`. If the account already has filters,
+import them before the first push to `main`, so the first deploy uploads them, not the
+example:
+
+```sh
+mise run sieve-import
+```
+
+It copies every script on the server into `src/`, removes the `.sieve` files there that the
+server doesn't have (the example, on a new project), and sets `active` to the server's active
+script. It changes nothing on the server. It refuses to run while `src/` or
+`.config/sieve.toml` has uncommitted changes, so Git keeps everything it replaces. Review the
+result with `git diff`, then commit it.
+
+## Checking Scripts
+
+Ask the server to check every script without storing any:
+
 ```sh
 mise run sieve-check
 ```
-
-[Secrets and Tokens](reference/token-permissions.md#sieve_username-and-sieve_password) says
-where the values come from.
 
 On every PR, **PR Validation** checks the scripts in two steps:
 

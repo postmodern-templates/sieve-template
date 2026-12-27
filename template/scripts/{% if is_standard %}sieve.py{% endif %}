@@ -4,21 +4,27 @@
 # ///
 """Check and deploy this project's Sieve scripts over ManageSieve (RFC 5804).
 
-Run it with `mise run sieve-check` or `mise run sieve-deploy`, which run it with
-`uv run`, so uv installs sievelib from the metadata above. It reads the server and the
-scripts from .config/sieve.toml, and the account from the SIEVE_USERNAME and
-SIEVE_PASSWORD environment variables.
+Run it with `mise run sieve-check`, `mise run sieve-deploy`, or `mise run sieve-import`,
+which run it with `uv run`, so uv installs sievelib from the metadata above. It reads
+the server and the scripts from .config/sieve.toml, and the account from the
+SIEVE_USERNAME and SIEVE_PASSWORD environment variables.
 
 - `check` asks the server to check every script with CHECKSCRIPT, and stores nothing.
 - `deploy` checks every script, uploads each one with PUTSCRIPT under its file name
   without the extension, then makes the `active` script the one the server runs.
   Scripts on the server that this project doesn't have are left alone.
+- `import` copies every script on the server into the scripts' directory, removes the
+  .sieve files there that the server doesn't have, and sets `active` to the server's
+  active script. It changes nothing on the server, and refuses to run while the
+  scripts or the settings have uncommitted changes, so Git keeps what it replaces.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
+import subprocess  # noqa: S404 - runs git with fixed arguments, no shell
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -40,6 +46,8 @@ class Client(Protocol):
     def checkscript(self, content: str) -> bool: ...  # noqa: D102
     def putscript(self, name: str, content: str) -> bool: ...  # noqa: D102
     def setactive(self, scriptname: str) -> bool: ...  # noqa: D102
+    def listscripts(self) -> tuple[str | None, list[str]] | None: ...  # noqa: D102
+    def getscript(self, name: str) -> str | None: ...  # noqa: D102
     def logout(self) -> None: ...  # noqa: D102
 
 
@@ -200,22 +208,111 @@ def run(action: str, client: Client, scripts: dict[str, str], active: str) -> No
         print(f"Activated {active}.")
 
 
+# A script name has to be a plain file name on every platform.
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]*")
+ACTIVE_LINE = re.compile(r'(?m)^active\s*=\s*"[^"]*"')
+
+
+def require_committed(paths: list[Path]) -> None:
+    """Fail if any of `paths` has changes Git hasn't committed.
+
+    Raises:
+        SieveError: listing the changed paths, or if Git can't tell.
+
+    """
+    result = subprocess.run(  # noqa: S603
+        ["git", "status", "--porcelain", "--", *map(str, paths)],  # noqa: S607
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if result.returncode != 0:
+        raise SieveError(f"Couldn't check for uncommitted changes: {result.stderr}")
+    if result.stdout.strip():
+        raise SieveError(
+            "Commit or discard these changes first, so Git keeps what the import "
+            f"replaces:\n{result.stdout.rstrip()}"
+        )
+
+
+def import_scripts(client: Client, settings: Settings, config: Path) -> list[str]:
+    """Copy the server's scripts into the scripts' directory, and set `active`.
+
+    Returns:
+        The names it wrote.
+
+    Raises:
+        SieveError: if the server lists or sends nothing, or a name can't be a file.
+
+    """
+    listing = client.listscripts()
+    if listing is None:
+        raise SieveError(_failed("Listing the server's scripts", client))
+    active, others = listing
+    names = sorted([*others, *([active] if active else [])])
+    if not names:
+        raise SieveError("The server has no scripts to import.")
+    unsafe = [name for name in names if not SAFE_NAME.fullmatch(name)]
+    if unsafe:
+        raise SieveError(
+            "These scripts' names can't be file names; rename them on the server "
+            f"first: {', '.join(unsafe)}"
+        )
+    scripts = {}
+    for name in names:
+        script = client.getscript(name)
+        if script is None:
+            raise SieveError(_failed(f"Downloading {name}", client))
+        scripts[name] = script
+    settings.directory.mkdir(parents=True, exist_ok=True)
+    for stale in settings.directory.glob("*.sieve"):
+        if stale.stem not in scripts:
+            stale.unlink()
+            print(f"Removed {stale.name}, which the server doesn't have.")
+    for name, script in scripts.items():
+        path = settings.directory / f"{name}.sieve"
+        path.write_text(script.rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+        print(f"Imported {name}.")
+    if active:
+        text = config.read_text(encoding="utf-8")
+        config.write_text(
+            ACTIVE_LINE.sub(f'active = "{active}"', text, count=1),
+            encoding="utf-8",
+            newline="\n",
+        )
+        print(f"Set active to {active}.")
+    else:
+        print(
+            f"The server has no active script; set active in {config.name} to the "
+            "one to run before deploying."
+        )
+    return names
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Run `check` or `deploy`.
+    """Run `check`, `deploy`, or `import`.
 
     Returns:
         The exit code: 0 on success, 1 on a failure it reported.
 
     """
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", choices=["check", "deploy"])
+    parser.add_argument("action", choices=["check", "deploy", "import"])
     parser.add_argument(
         "--config", type=Path, default=Path(".config") / "sieve.toml",
         help="The settings file (default: .config/sieve.toml)",
     )  # fmt: skip
     args = parser.parse_args(argv)
     try:
-        settings = load_settings(args.config.resolve())
+        config = args.config.resolve()
+        settings = load_settings(config)
+        if args.action == "import":
+            require_committed([settings.directory, config])
+            client = connect(settings, *credentials())
+            try:
+                import_scripts(client, settings, config)
+            finally:
+                client.logout()
+            print("Review the changes with `git diff`, then commit them.")
+            return 0
         scripts = load_scripts(settings)
         client = connect(settings, *credentials())
         try:
